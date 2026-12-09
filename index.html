@@ -1,0 +1,295 @@
+teste
+  {a}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afazeres ATM10</title>
+<meta name="description" content="Lista de afazeres para jogar o modpack All the Mods 10 no Minecraft. Você cria tarefas por categoria, marca como concluídas e cada criação e conclusão fica registrada com data, hora e o nick de quem fez, num log compartilhado entre amigos. Categorias editáveis. Visual de barra de XP e slots de inventário, estilo checklist de progressão ou livro de quests.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f1,#15171a);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#1b1e19,#e9ebe5);--mut:light-dark(#646a5e,#9aa196);--line:light-dark(#dcdfd6,#2e3238);--grass:light-dark(#4f8f2f,#6cbf43);--dirt:light-dark(#7a5233,#b0805a);--dia:light-dark(#138f93,#3fd6d6);--slot:light-dark(#c6c6c6,#3a3d42);--slotd:light-dark(#8b8b8b,#25272b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.px{font-family:Silkscreen,monospace;font-weight:700;letter-spacing:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--dia);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<style>
+.wrap{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,40px) 16px 64px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0}
+.sub{color:var(--mut);margin:6px 0 0;font-size:15px}
+.save{font-size:13px;color:var(--mut);white-space:nowrap}
+.save b{color:var(--ink);font-weight:600}
+.xp{margin:18px 0 6px;height:14px;background:var(--slotd);border:2px solid #000;position:relative}
+.xp i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#9cf06a,var(--grass));transition:width .4s}
+.xpn{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.xpn b{color:var(--grass);font-family:Silkscreen,monospace}
+.msg{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--dirt);padding:14px 16px;margin-top:16px;border-radius:4px}
+</style>
+<div class="wrap">
+<header class="top">
+ <div><h1>Afazeres ATM10</h1><p class="sub">Lista do grupo: quem cria e quem marca fica registrado.</p></div>
+ <span class="save" id="save">Conectando…</span>
+</header>
+<div class="xp" aria-hidden="true"><i id="bar" style="width:0"></i></div>
+<div class="xpn"><span id="cnt"></span><b id="pct"></b></div>
+<div class="msg" id="msg" hidden></div>
+<style>
+.nick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--dia);padding:10px 12px;margin-top:16px;border-radius:4px}
+.nick label{font-weight:600;font-size:15px}
+.nick input{flex:1 1 160px;min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:0 12px}
+.lk{background:none;border:0;color:var(--dia);font-weight:600;cursor:pointer;padding:4px;font-size:13px;text-decoration:underline}
+</style>
+<form class="nick" id="nk" hidden autocomplete="off">
+ <label for="nki">Seu nick</label>
+ <input id="nki" maxlength="24" placeholder="Como os outros vão te ver — ex.: Steve_BR">
+ <button class="btn" type="submit">Salvar</button>
+ <button class="lk" type="button" id="nkx">Cancelar</button>
+</form>
+
+<style>
+.tabs{display:flex;gap:6px;margin:22px 0 14px;border-bottom:2px solid var(--line);overflow-x:auto}
+.tab{background:none;border:0;padding:10px 14px;min-height:44px;cursor:pointer;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--grass)}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:6px}
+.add input,.add select,.srch,.in{min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:0 12px}
+.btn{min-height:44px;padding:0 16px;border:2px solid #000;background:var(--grass);color:#fff;font-weight:700;cursor:pointer;border-radius:3px;box-shadow:inset -3px -3px 0 rgba(0,0,0,.25),inset 3px 3px 0 rgba(255,255,255,.25)}
+.btn:active{box-shadow:inset 3px 3px 0 rgba(0,0,0,.25)}
+.btn:disabled{opacity:.5;cursor:default}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px}
+.chip{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.srch{flex:1 1 160px;min-height:36px}
+@media(max-width:600px){.add{grid-template-columns:minmax(0,1fr) auto}.add input{grid-column:1/-1}}
+</style>
+<nav class="tabs" role="tablist">
+ <button class="tab" role="tab" data-v="L" aria-selected="true">Lista</button>
+ <button class="tab" role="tab" data-v="G" aria-selected="false">Log</button>
+ <button class="tab" role="tab" data-v="C" aria-selected="false">Categorias</button>
+</nav>
+
+<section id="vL">
+ <form class="add" id="f" autocomplete="off">
+  <input id="nt" maxlength="160" placeholder="Nova tarefa — ex.: automatizar diamantes" aria-label="Nova tarefa">
+  <select id="nc" aria-label="Categoria"></select>
+  <button class="btn" type="submit">Criar</button>
+ </form>
+ <div class="bar">
+  <button class="chip" data-f="all" aria-pressed="true">Todas</button>
+  <button class="chip" data-f="todo" aria-pressed="false">Pendentes</button>
+  <button class="chip" data-f="done" aria-pressed="false">Concluídas</button>
+  <input class="srch" id="q" type="search" placeholder="Buscar" aria-label="Buscar tarefas">
+ </div>
+
+<style>
+.cat{margin-top:22px}
+.cat h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;color:var(--dirt)}
+.cat h2 span{font-family:Inter,sans-serif;font-weight:500;color:var(--mut);font-size:13px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:8px 8px 8px 10px;margin-bottom:6px;border-radius:4px}
+.ck{width:36px;height:36px;border:0;cursor:pointer;background:var(--slot);box-shadow:inset 3px 3px 0 var(--slotd),inset -3px -3px 0 #fff3;display:grid;place-items:center;padding:0}
+.ck svg{width:22px;height:22px;opacity:0;transform:scale(.4);transition:.15s}
+.done .ck svg{opacity:1;transform:none}
+.tx{font-weight:500;overflow-wrap:anywhere;cursor:text}
+.done .tx{color:var(--mut);text-decoration:line-through}
+.meta{font-size:13px;color:var(--mut);margin-top:2px}
+.meta b{font-weight:600;color:var(--grass)}
+.who{font-weight:600;color:var(--ink)}
+.ed{width:100%;min-height:36px;font-size:16px;border:1px solid var(--dia);border-radius:3px;padding:0 8px;background:var(--bg)}
+.del{width:40px;height:40px;border:0;background:none;color:var(--mut);cursor:pointer;border-radius:4px;font-size:20px}
+.del:hover{background:var(--line);color:#c0392b}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+.note{font-size:13px;color:var(--mut);margin-top:26px}
+</style>
+ <div id="list"><p class="empty">Carregando a lista do grupo…</p></div>
+ <p class="note">Toque no texto de uma tarefa para editar. Tudo o que alguém faz aparece para os outros na hora. Para mudar seu nick, use “trocar nick” lá em cima.</p>
+</section>
+
+<style>
+.log{list-style:none;margin:0;padding:0}
+.log li{display:grid;grid-template-columns:118px 92px minmax(0,1fr);gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:15px;align-items:baseline}
+.log time{color:var(--mut);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:3px;justify-self:start;color:#fff}
+.a-criou{background:var(--dia)}.a-marcou{background:var(--grass)}.a-desmarcou{background:#8a8f85}.a-editou,.a-categoria{background:var(--dirt)}.a-apagou{background:#b23a2e}
+.ltx{overflow-wrap:anywhere}
+.ltx small{display:block;color:var(--mut);font-size:13px}
+.lsum{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mut);margin-bottom:10px}
+.lsum select{min-height:36px;font-size:14px;border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:0 8px}
+@media(max-width:600px){.log li{grid-template-columns:auto minmax(0,1fr)}.log .ltx{grid-column:1/-1}}
+</style>
+<section id="vG" hidden>
+ <div class="lsum"><span id="lsum"></span><select id="lf" aria-label="Filtrar por pessoa"><option value="">Todos</option></select></div>
+ <ol class="log" id="log"></ol>
+</section>
+
+<style>
+.cl{list-style:none;margin:16px 0 0;padding:0}
+.cl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:6px 6px 6px 12px;margin-bottom:6px;border-radius:4px}
+.cl .nm{font-weight:600;overflow-wrap:anywhere}
+.cl .n{font-size:13px;color:var(--mut);white-space:nowrap;margin-right:4px}
+.ib{width:40px;height:40px;border:1px solid var(--line);background:var(--bg);border-radius:4px;cursor:pointer;font-size:15px}
+.ib:disabled{opacity:.35;cursor:default}
+.cl input{min-height:40px}
+</style>
+<section id="vC" hidden>
+ <form class="add" id="fc" autocomplete="off" style="grid-template-columns:minmax(0,1fr) auto">
+  <input id="ncat" maxlength="40" placeholder="Nova categoria — ex.: Magia, Botania" aria-label="Nova categoria">
+  <button class="btn" type="submit">Adicionar</button>
+ </form>
+ <ul class="cl" id="cl"></ul>
+ <p class="note">Use ↑ ↓ para mudar a ordem e ✎ para renomear (as tarefas vão junto). Só dá para apagar uma categoria vazia.</p>
+</section>
+</div>
+
+<script>
+/* Configuração do projeto Firebase (não é senha; a proteção vem das regras do Firestore) */
+const FIREBASE_CONFIG={
+ apiKey:"AIzaSyBwu76FOdyR_yF75kXRi4tSNbzaRw23A_A",
+ authDomain:"afazeres-atm10.firebaseapp.com",
+ projectId:"afazeres-atm10",
+ storageBucket:"afazeres-atm10.firebasestorage.app",
+ messagingSenderId:"21717268842",
+ appId:"1:21717268842:web:a6b1e25e9ac7f9af568d13"
+};
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF=["Início","Energia","Mekanism","Automação","Exploração","Endgame"];
+let db=null,me='',nicks={},nkOpen=false,tasks=[],logs=[],cats=null,catsLive=false,filt='all',q='',lf='',editing=null,cedit=null,haveT=false,haveL=false;
+const fmt=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const nm=id=>id?(nicks[id]||'Anônimo'):'';
+const ck='<svg viewBox="0 0 16 16"><path d="M2 8h2v2h2v2h2V10h2V8h2V6h2V4h2v2h-2v2h-2v2h-2v2H8v2H6v-2H4v-2H2z" fill="#3fa62a" stroke="#1e5a12" stroke-width=".6"/></svg>';
+const msg=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+const catList=()=>cats||DEF;
+
+function render(){
+ const n=tasks.length,d=tasks.filter(t=>t.d).length,p=n?Math.round(d/n*100):0;
+ $('bar').style.width=p+'%';$('cnt').textContent=`${d} de ${n} concluídas`;$('pct').textContent=p+'%';
+ const cur=$('nc').value;
+ $('nc').innerHTML=catList().map(c=>`<option${c===cur?' selected':''}>${esc(c)}</option>`).join('');
+ if(!editing){
+  const ql=q.toLowerCase();
+  const vis=tasks.filter(t=>(filt==='all'||(filt==='done')===!!t.d)&&(!ql||String(t.t).toLowerCase().includes(ql)));
+  const all=[...catList(),...new Set(tasks.map(t=>t.k).filter(k=>!catList().includes(k)))];
+  const html=all.map(c=>{const ts=vis.filter(t=>t.k===c).sort((a,b)=>a.c-b.c);if(!ts.length)return'';
+   const at=tasks.filter(t=>t.k===c);
+   return `<div class="cat"><h2>${esc(c)}<span>${at.filter(t=>t.d).length}/${at.length}</span></h2>${ts.map(row).join('')}</div>`}).join('');
+  if(haveT)$('list').innerHTML=html||`<p class="empty">${n?'Nada aqui com esse filtro.':'Nenhuma tarefa ainda. Crie a primeira acima.'}</p>`;
+ }
+ const ppl=[...new Set(logs.map(l=>l.u).filter(Boolean))];
+ const lcur=$('lf').value;
+ $('lf').innerHTML='<option value="">Todos</option>'+ppl.map(u=>`<option value="${esc(u)}"${u===lcur?' selected':''}>${esc(nm(u))}</option>`).join('');
+ const lv=logs.filter(l=>!lf||l.u===lf);
+ $('log').innerHTML=lv.map(l=>`<li><time>${fmt(l.t)}</time><span class="tag a-${esc(l.a)}">${esc(l.a)}</span><span class="ltx">${esc(l.x)}${l.u?`<small>por ${esc(nm(l.u))}</small>`:''}</span></li>`).join('')||'<li class="empty">Sem registros.</li>';
+ const cnt=a=>lv.filter(l=>l.a===a).length;
+ $('lsum').textContent=`${lv.length} registros · ${cnt('criou')} criações · ${cnt('marcou')} conclusões ·`;
+ if(!cedit){const cl=catList();$('cl').innerHTML=cl.map((c,i)=>{const k=tasks.filter(t=>t.k===c).length;
+  return `<li><span class="nm">${esc(c)}</span><span class="n">${k} tarefa${k===1?'':'s'}</span><button class="ib" data-up="${i}" ${i?'':'disabled'} aria-label="Subir ${esc(c)}">↑</button><button class="ib" data-dn="${i}" ${i<cl.length-1?'':'disabled'} aria-label="Descer ${esc(c)}">↓</button><button class="ib" data-rn="${i}" aria-label="Renomear ${esc(c)}">✎</button><button class="ib" data-rm="${i}" ${k||cl.length<2?'disabled':''} aria-label="Apagar ${esc(c)}">×</button></li>`}).join('')}
+}
+function row(t){
+ const meta=`Criada ${fmt(t.c)}${t.cb?` por <span class="who">${esc(nm(t.cb))}</span>`:''}${t.d?` · <b>Concluída ${fmt(t.d)}</b>${t.by?` por <span class="who">${esc(nm(t.by))}</span>`:''}`:''}`;
+ const body=editing===t.id?`<input class="ed" data-ed="${esc(t.id)}" value="${esc(t.t)}" maxlength="160" aria-label="Editar tarefa">`:`<div class="tx" data-tx="${esc(t.id)}" tabindex="0">${esc(t.t)}</div>`;
+ return `<div class="row${t.d?' done':''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.d?'Desmarcar':'Marcar'}: ${esc(t.t)}" aria-pressed="${!!t.d}">${ck}</button><div>${body}<div class="meta">${meta}</div></div><button class="del" data-del="${esc(t.id)}" aria-label="Apagar: ${esc(t.t)}">×</button></div>`;
+}
+
+const who=()=>{if(!db||!haveT||!haveL)return;$('save').innerHTML=me?`Conectado como <b>${esc(nm(me)||'você')}</b> <button class="lk" id="nkb" type="button">trocar nick</button>`:'Conectado';const b=$('nkb');if(b)b.onclick=()=>openNick(true)};
+function openNick(on){nkOpen=on;$('nk').hidden=!on;if(on){$('nki').value=nicks[me]||'';$('nki').focus()}}
+$('nk').addEventListener('submit',async e=>{e.preventDefault();const v=$('nki').value.trim().replace(/\s+/g,' ');
+ if(!v){msg('Digite um nick.');return}
+ const old=nm(me);
+ if(await w(()=>db.doc('nicks/'+me).set({n:v}),old!==v?['editou',`Nick: ${old} → ${v}`]:null)){msg('');openNick(false)}});
+$('nkx').addEventListener('click',()=>{openNick(false);try{sessionStorage.setItem('atm10-nk','1')}catch(e){}});
+async function addLog(a,x){if(!db)return;try{await db.doc('log/'+nid()).set({t:Date.now(),a,x,u:me})}catch(e){}}
+async function w(fn,okLog){
+ if(!db){msg('Sem conexão com a lista do grupo. Verifique sua internet e recarregue.');return false}
+ try{$('save').textContent='Salvando…';await fn();if(okLog)await addLog(...okLog);who();return true}
+ catch(e){msg('Não foi possível salvar. Verifique sua internet e recarregue a página.');$('save').textContent='Erro ao salvar';return false}
+}
+async function saveCats(list,lg){
+ if(!catsLive){msg('Aguarde a lista carregar.');return}
+ await w(()=>db.doc('meta/cats').set({list}),lg);
+}
+
+$('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('nt').value.trim();if(!v)return;
+ const k=$('nc').value||catList()[0],id=nid();$('nt').value='';
+ await w(()=>db.doc('tasks/'+id).set({t:v,k,c:Date.now(),cb:me,d:null,by:null}),['criou',`${v} (${k})`]);$('nt').focus()});
+$('list').addEventListener('click',e=>{
+ const c=e.target.closest('[data-ck]'),dl=e.target.closest('[data-del]'),tx=e.target.closest('[data-tx]');
+ if(c){const t=tasks.find(x=>x.id===c.dataset.ck);if(!t)return;const on=!t.d;
+  w(()=>db.doc('tasks/'+t.id).update(on?{d:Date.now(),by:me}:{d:null,by:null}),[on?'marcou':'desmarcou',t.t])}
+ else if(dl){const t=tasks.find(x=>x.id===dl.dataset.del);if(!t)return;w(()=>db.doc('tasks/'+t.id).delete(),['apagou',t.t])}
+ else if(tx){editing=tx.dataset.tx;render();const i=document.querySelector('[data-ed]');if(i){i.focus();i.select()}}
+});
+$('list').addEventListener('keydown',e=>{
+ if(e.target.dataset.tx&&e.key==='Enter')e.target.click();
+ if(e.target.dataset.ed){if(e.key==='Enter')e.target.blur();if(e.key==='Escape'){editing=null;render()}}
+});
+$('list').addEventListener('focusout',e=>{const id=e.target.dataset&&e.target.dataset.ed;if(!id||editing!==id)return;
+ const t=tasks.find(x=>x.id===id),v=e.target.value.trim();editing=null;render();
+ if(t&&v&&v!==t.t)w(()=>db.doc('tasks/'+id).update({t:v}),['editou',`${t.t} → ${v}`])});
+
+$('fc').addEventListener('submit',e=>{e.preventDefault();const v=$('ncat').value.trim();if(!v)return;
+ if(catList().some(c=>c.toLowerCase()===v.toLowerCase())){msg('Essa categoria já existe.');return}
+ $('ncat').value='';msg('');saveCats([...catList(),v],['categoria',`Nova categoria: ${v}`])});
+$('cl').addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;const l=[...catList()];
+ if(b.dataset.up){const i=+b.dataset.up;[l[i-1],l[i]]=[l[i],l[i-1]];saveCats(l)}
+ else if(b.dataset.dn){const i=+b.dataset.dn;[l[i+1],l[i]]=[l[i],l[i+1]];saveCats(l)}
+ else if(b.dataset.rm){const c=l[+b.dataset.rm];l.splice(+b.dataset.rm,1);saveCats(l,['categoria',`Categoria apagada: ${c}`])}
+ else if(b.dataset.rn){const i=+b.dataset.rn;cedit=String(i);const li=b.closest('li');
+  li.innerHTML=`<input class="in" style="grid-column:1/5" maxlength="40" value="${esc(l[i])}" aria-label="Novo nome"><button class="ib" data-ok="${i}" aria-label="Salvar nome" style="grid-column:5">✓</button>`;
+  const inp=li.querySelector('input');inp.focus();inp.select();
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Enter')li.querySelector('[data-ok]').click();if(ev.key==='Escape'){cedit=null;render()}})}
+ else if(b.dataset.ok){const i=+b.dataset.ok,old=l[i],v=b.closest('li').querySelector('input').value.trim();cedit=null;
+  if(!v||v===old){render();return}
+  if(l.some((c,j)=>j!==i&&c.toLowerCase()===v.toLowerCase())){msg('Essa categoria já existe.');render();return}
+  l[i]=v;await saveCats(l,['categoria',`Renomeada: ${old} → ${v}`]);
+  for(const t of tasks.filter(t=>t.k===old))await w(()=>db.doc('tasks/'+t.id).update({k:v}))}
+});
+
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{filt=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));render()}));
+$('q').addEventListener('input',e=>{q=e.target.value;render()});
+$('lf').addEventListener('change',e=>{lf=e.target.value;render()});
+const tab=v=>{document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['L','G','C'].forEach(x=>$('v'+x).hidden=x!==v);try{sessionStorage.setItem('atm10-tab',v)}catch(e){}};
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.v)));
+try{const t=sessionStorage.getItem('atm10-tab');if(t&&'LGC'.includes(t))tab(t)}catch(e){}
+render();
+
+const to=setTimeout(()=>{if(!haveT)msg('A lista está demorando para carregar. Verifique sua internet e recarregue.')},10000);
+const SEED=[{"id":"s1","t":"Fazer ferramentas e armadura de ferro","k":"Início","done":true},{"id":"s2","t":"Pegar a Sophisticated Backpack","k":"Início","done":true},{"id":"s3","t":"Montar armazenamento inicial (baús + Storage Drawers)","k":"Início","done":true},{"id":"s4","t":"Primeiro gerador de energia","k":"Energia","done":true},{"id":"s5","t":"Gerador Powah (Energizing Orb)","k":"Energia","done":false},{"id":"s6","t":"Enrichment Chamber (minério x2)","k":"Mekanism","done":true},{"id":"s7","t":"Purification Chamber (minério x3)","k":"Mekanism","done":false},{"id":"s8","t":"Chemical Injection Chamber (minério x4)","k":"Mekanism","done":false},{"id":"s9","t":"Sistema ME do AE2 com crafting automático","k":"Automação","done":false},{"id":"s10","t":"Automatizar ferro e ouro","k":"Automação","done":false},{"id":"s11","t":"Ir ao Nether e montar portal seguro","k":"Exploração","done":true},{"id":"s12","t":"Encontrar Allthemodium","k":"Exploração","done":true},{"id":"s13","t":"Craftar a ATM Star","k":"Endgame","done":false}];
+async function seed(){const b=db.batch(),now=Date.now();
+ b.set(db.doc('meta/cats'),{list:DEF});
+ SEED.forEach(x=>b.set(db.doc('tasks/'+x.id),{t:x.t,k:x.k,c:now,cb:null,d:x.done?now:null,by:null}));
+ b.set(db.doc('log/'+nid()),{t:now,a:'criou',x:`${SEED.length} tarefas iniciais de ATM10`,u:null});
+ try{await b.commit()}catch(e){}}
+if(!window.firebase){clearTimeout(to);$('save').textContent='Desconectado';msg('Não foi possível carregar o Firebase. Verifique sua internet ou se algum bloqueador está impedindo o site.')}
+else{
+ firebase.initializeApp(FIREBASE_CONFIG);
+ firebase.auth().signInAnonymously().catch(()=>{clearTimeout(to);msg('Não foi possível entrar. Recarregue a página.')});
+ firebase.auth().onAuthStateChanged(u=>{if(!u||db)return;me=u.uid;db=firebase.firestore();
+  const ok=()=>{if(haveT&&haveL){clearTimeout(to);msg('');who()}};
+  const err=()=>{clearTimeout(to);msg('Sem acesso ao banco de dados. Recarregue a página.')};
+  db.collection('tasks').onSnapshot(s=>{tasks=s.docs.map(x=>({id:x.id,...x.data()}));haveT=true;ok();render()},err);
+  db.collection('log').orderBy('t','desc').limit(500).onSnapshot(s=>{logs=s.docs.map(x=>({id:x.id,...x.data()}));haveL=true;ok();render()},err);
+  db.collection('nicks').onSnapshot(s=>{nicks={};s.docs.forEach(x=>{const n=x.data().n;if(typeof n==='string'&&n.trim())nicks[x.id]=n.trim().slice(0,24)});who();render();
+   let skip=false;try{skip=!!sessionStorage.getItem('atm10-nk')}catch(e){}
+   if(!nicks[me]&&!s.metadata.fromCache&&!nkOpen&&!skip)openNick(true)},()=>{});
+  db.doc('meta/cats').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().list))cats=[...s.data().list];
+   if(!s.metadata.fromCache){catsLive=true;if(!s.exists)seed()}render()},err);
+ });
+}
+}
+</script>
+</body>
+</html>
